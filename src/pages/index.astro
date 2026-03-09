@@ -1,0 +1,30 @@
+---
+/**
+ * index.astro — Main entry page.
+ * Assembles section components based on active data.
+ * Header and Footer are rendered by BaseLayout — not duplicated here.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from '../components/Hero.astro';
+import About from '../components/About.astro';
+import Skills from '../components/Skills.astro';
+import Education from '../components/Education.astro';
+import Projects from '../components/Projects.astro';
+import Contact from '../components/Contact.astro';
+
+import { experience, publications, certifications } from '../data/portfolio';
+
+const hasExperience = experience.length > 0;
+const hasPublications = publications.length > 0;
+const hasCertifications = certifications.length > 0;
+---
+
+<BaseLayout>
+  <Hero />
+  <About />
+  <Skills />
+  <Education />
+  {/* Experience, Publications, Certifications: rendered only if data exists */}
+  <Projects />
+  <Contact />
+</BaseLayout>

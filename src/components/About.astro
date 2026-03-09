@@ -1,0 +1,78 @@
+---
+/**
+ * About.astro — Two-column grid of numbered cards with accent bar,
+ * hover effects, and staggered animations.
+ */
+import { personalInfo } from '../data/portfolio';
+
+const paragraphs = personalInfo.aboutParagraphs;
+---
+
+<section id="about" class="section">
+  <div class="container">
+    <div class="section__header animate-on-scroll">
+      <span class="section__label">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+        </svg>
+        À propos
+      </span>
+      <h2 class="section__title">Me connaître</h2>
+    </div>
+
+    <div class="about__grid stagger-children animate-on-scroll">
+      {paragraphs.map((text, i) => (
+        <div class="about__card card">
+          <div class="about__accent"></div>
+          <span class="about__number">{String(i + 1).padStart(2, '0')}</span>
+          <p class="about__text">{text}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .about__grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.5rem;
+  }
+
+  .about__card {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 1.5rem;
+  }
+
+  .about__accent {
+    width: 4px;
+    min-height: 100%;
+    border-radius: 4px;
+    background: var(--gradient-primary);
+    flex-shrink: 0;
+  }
+
+  .about__number {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    opacity: 0.5;
+    flex-shrink: 0;
+    line-height: 1.7;
+  }
+
+  .about__text {
+    font-size: 0.95rem;
+    color: var(--color-text);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 768px) {
+    .about__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

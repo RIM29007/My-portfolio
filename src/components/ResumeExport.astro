@@ -1,0 +1,543 @@
+---
+/**
+ * ResumeExport.astro — Modal dialog for exporting the portfolio as
+ * a professional ATS-compatible resume in PDF or Word format.
+ * Uses jsPDF and docx libraries with dynamic imports for code-splitting.
+ */
+import {
+  personalInfo, technicalSkills, softSkills,
+  education, experience, publications, projects,
+  certifications, socialLinks
+} from '../data/portfolio';
+
+/* Build a clean data object for client-side use */
+const resumeData = {
+  personalInfo: {
+    firstName: personalInfo.firstName,
+    lastName: personalInfo.lastName,
+    title: personalInfo.title,
+    subtitle: personalInfo.subtitle,
+    emails: personalInfo.emails,
+    phone: personalInfo.phone,
+    location: personalInfo.location,
+    aboutParagraphs: personalInfo.aboutParagraphs,
+  },
+  technicalSkills: technicalSkills.map(c => ({ title: c.title, skills: c.skills })),
+  softSkills: softSkills.map(s => ({ name: s.name })),
+  education: education.map(e => ({ period: e.period, degree: e.degree, field: e.field, institution: e.institution, description: e.description })),
+  experience: experience.map(e => ({ period: e.period, role: e.role, company: e.company, description: e.description })),
+  publications: publications.map(p => ({ year: p.year, title: p.title, journal: p.journal, authors: p.authors })),
+  projects: projects.map(p => ({ title: p.title, description: p.description, tags: p.tags })),
+  socialLinks: socialLinks.filter(l => ['GitHub', 'LinkedIn'].includes(l.platform)).map(l => ({ platform: l.platform, url: l.url })),
+};
+
+const resumeDataJson = JSON.stringify(resumeData);
+---
+
+<div class="resume-modal" id="resume-modal" aria-hidden="true">
+  <div class="resume-backdrop"></div>
+  <div class="resume-dialog" role="dialog" aria-labelledby="resume-title">
+    <button class="resume-close" type="button" aria-label="Fermer">&times;</button>
+    <h2 class="resume-title" id="resume-title">Download Resume</h2>
+    <p class="resume-subtitle">Choose your preferred format</p>
+
+    <div class="resume-cards">
+      {/* PDF card */}
+      <button class="resume-card" id="resume-pdf" type="button">
+        <div class="resume-card__icon resume-card__icon--pdf">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+        <span class="resume-card__badge resume-card__badge--pdf">PDF</span>
+        <span class="resume-card__label">PDF Document</span>
+        <span class="resume-card__desc">Best for online applications & email</span>
+      </button>
+
+      {/* DOCX card */}
+      <button class="resume-card" id="resume-docx" type="button">
+        <div class="resume-card__icon resume-card__icon--docx">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+        </div>
+        <span class="resume-card__badge resume-card__badge--docx">DOCX</span>
+        <span class="resume-card__label">Word Document</span>
+        <span class="resume-card__desc">Best for editing & ATS systems</span>
+      </button>
+    </div>
+
+    <div class="resume-status" id="resume-status"></div>
+  </div>
+</div>
+
+<script is:inline define:vars={{ resumeDataJson }}>
+(function(){
+  var rd = JSON.parse(resumeDataJson);
+  var modal = document.getElementById('resume-modal');
+  var backdrop = modal.querySelector('.resume-backdrop');
+  var closeBtn = modal.querySelector('.resume-close');
+  var status = document.getElementById('resume-status');
+  var pdfBtn = document.getElementById('resume-pdf');
+  var docxBtn = document.getElementById('resume-docx');
+  var p = rd.personalInfo;
+  var fileName = p.firstName + '_' + p.lastName + '_Resume';
+
+  function openModal(){ modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); }
+  function closeModal(){ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); status.innerHTML = ''; }
+
+  document.addEventListener('open-resume-export', openModal);
+  backdrop.addEventListener('click', closeModal);
+  closeBtn.addEventListener('click', closeModal);
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && modal.classList.contains('open')) closeModal(); });
+
+  function showStatus(msg, isError){
+    status.innerHTML = '<span class="resume-status__' + (isError ? 'error' : 'success') + '">' + msg + '</span>';
+  }
+  function showLoading(){
+    status.innerHTML = '<span class="resume-status__loading"><span class="resume-spinner"></span> Generating...</span>';
+  }
+
+  function stripHtml(s){ return s ? s.replace(/<[^>]*>/g, '') : ''; }
+
+  /* ── PDF Generation ── */
+  pdfBtn.addEventListener('click', async function(){
+    showLoading();
+    try {
+      var mod = await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm');
+      var jsPDF = mod.jsPDF || mod.default;
+      var doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      var W = 210, M = 15, CW = W - 2*M, Y = M;
+      var LH = 5.5;
+
+      function checkPage(need){
+        if(Y + need > 282){ doc.addPage(); Y = M; }
+      }
+
+      /* Name */
+      doc.setFont('helvetica','bold'); doc.setFontSize(22);
+      doc.text(p.firstName + ' ' + p.lastName, W/2, Y, {align:'center'}); Y += 8;
+
+      /* Title */
+      doc.setFont('helvetica','normal'); doc.setFontSize(11);
+      doc.text(p.title, W/2, Y, {align:'center'}); Y += 6;
+
+      /* Contact line */
+      doc.setFontSize(9);
+      var contactParts = [p.emails[0], p.location];
+      if(p.phone) contactParts.splice(1, 0, p.phone);
+      doc.text(contactParts.join(' | '), W/2, Y, {align:'center'}); Y += 5;
+
+      /* Profile links */
+      if(rd.socialLinks.length > 0){
+        var links = rd.socialLinks.map(function(l){ return l.platform + ': ' + l.url; }).join(' | ');
+        doc.text(links, W/2, Y, {align:'center'}); Y += 8;
+      } else { Y += 4; }
+
+      function sectionHeader(title){
+        checkPage(12);
+        doc.setFont('helvetica','bold'); doc.setFontSize(11);
+        doc.setTextColor(37, 99, 235);
+        doc.text(title.toUpperCase(), M, Y); Y += 1;
+        doc.setDrawColor(37, 99, 235);
+        doc.line(M, Y, W - M, Y); Y += 5;
+        doc.setTextColor(0, 0, 0);
+      }
+
+      function wrapText(text, x, maxW){
+        doc.setFontSize(9.5); doc.setFont('helvetica','normal');
+        var lines = doc.splitTextToSize(stripHtml(text), maxW);
+        lines.forEach(function(line){
+          checkPage(LH);
+          doc.text(line, x, Y); Y += LH;
+        });
+      }
+
+      /* Summary */
+      sectionHeader('Professional Summary');
+      wrapText(p.aboutParagraphs.join(' '), M, CW);
+      Y += 3;
+
+      /* Experience */
+      if(rd.experience.length > 0){
+        sectionHeader('Experience');
+        rd.experience.forEach(function(e){
+          checkPage(14);
+          doc.setFont('helvetica','bold'); doc.setFontSize(10);
+          doc.text(e.role, M, Y);
+          doc.setFont('helvetica','italic');
+          doc.text(e.company + ' | ' + e.period, W - M, Y, {align:'right'}); Y += LH;
+          wrapText('• ' + e.description, M + 4, CW - 4);
+          Y += 2;
+        });
+      }
+
+      /* Education */
+      sectionHeader('Education');
+      rd.education.forEach(function(e){
+        checkPage(12);
+        doc.setFont('helvetica','bold'); doc.setFontSize(10);
+        doc.text(e.degree, M, Y);
+        doc.setFont('helvetica','italic');
+        doc.text(e.period, W - M, Y, {align:'right'}); Y += LH;
+        doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+        doc.text(e.field + ' — ' + e.institution, M, Y); Y += LH + 2;
+      });
+
+      /* Technical Skills */
+      sectionHeader('Technical Skills');
+      rd.technicalSkills.forEach(function(c){
+        checkPage(LH);
+        doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
+        doc.text(c.title + ': ', M, Y);
+        var labelW = doc.getTextWidth(c.title + ': ');
+        doc.setFont('helvetica','normal');
+        doc.text(c.skills.join(', '), M + labelW, Y); Y += LH;
+      });
+      Y += 2;
+
+      /* Soft Skills */
+      if(rd.softSkills.length > 0){
+        sectionHeader('Soft Skills');
+        doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+        doc.text(rd.softSkills.map(function(s){ return s.name; }).join(' • '), M, Y); Y += LH + 2;
+      }
+
+      /* Publications */
+      if(rd.publications.length > 0){
+        sectionHeader('Publications');
+        rd.publications.forEach(function(pub){
+          checkPage(10);
+          wrapText('• ' + pub.title + ' — ' + pub.journal + ' (' + pub.year + ')', M, CW);
+          Y += 1;
+        });
+        Y += 2;
+      }
+
+      /* Projects */
+      sectionHeader('Projects');
+      rd.projects.forEach(function(pr){
+        checkPage(12);
+        doc.setFont('helvetica','bold'); doc.setFontSize(10);
+        doc.text(pr.title, M, Y);
+        doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
+        doc.text('[' + pr.tags.join(', ') + ']', W - M, Y, {align:'right'}); Y += LH;
+        wrapText('• ' + pr.description, M + 4, CW - 4);
+        Y += 2;
+      });
+
+      doc.save(fileName + '.pdf');
+      showStatus('✓ PDF generated successfully!', false);
+    } catch(err){
+      console.error(err);
+      showStatus('Error generating PDF: ' + err.message, true);
+    }
+  });
+
+  /* ── DOCX Generation ── */
+  docxBtn.addEventListener('click', async function(){
+    showLoading();
+    try {
+      var docxMod = await import('https://cdn.jsdelivr.net/npm/docx@9.5.0/+esm');
+      var saveAsMod = await import('https://cdn.jsdelivr.net/npm/file-saver@2.0.5/+esm');
+      var Document = docxMod.Document;
+      var Paragraph = docxMod.Paragraph;
+      var TextRun = docxMod.TextRun;
+      var HeadingLevel = docxMod.HeadingLevel;
+      var AlignmentType = docxMod.AlignmentType;
+      var Packer = docxMod.Packer;
+      var BorderStyle = docxMod.BorderStyle;
+      var saveAs = saveAsMod.saveAs || saveAsMod.default;
+
+      var children = [];
+
+      /* Name */
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 100 },
+        children: [new TextRun({ text: p.firstName + ' ' + p.lastName, bold: true, size: 36, font: 'Calibri' })],
+      }));
+
+      /* Title */
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 80 },
+        children: [new TextRun({ text: p.title, size: 22, font: 'Calibri' })],
+      }));
+
+      /* Contact */
+      var contactStr = [p.emails[0], p.phone, p.location].filter(Boolean).join(' | ');
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 80 },
+        children: [new TextRun({ text: contactStr, size: 18, font: 'Calibri' })],
+      }));
+
+      /* Links */
+      if(rd.socialLinks.length > 0){
+        children.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [new TextRun({ text: rd.socialLinks.map(function(l){ return l.platform + ': ' + l.url; }).join(' | '), size: 18, font: 'Calibri', color: '2563EB' })],
+        }));
+      }
+
+      function addSection(title){
+        children.push(new Paragraph({
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 240, after: 120 },
+          border: { bottom: { color: '2563EB', space: 4, size: 6, style: BorderStyle.SINGLE } },
+          children: [new TextRun({ text: title.toUpperCase(), bold: true, size: 22, font: 'Calibri', color: '2563EB' })],
+        }));
+      }
+
+      /* Summary */
+      addSection('Professional Summary');
+      children.push(new Paragraph({
+        spacing: { after: 120 },
+        children: [new TextRun({ text: stripHtml(p.aboutParagraphs.join(' ')), size: 20, font: 'Calibri' })],
+      }));
+
+      /* Experience */
+      if(rd.experience.length > 0){
+        addSection('Experience');
+        rd.experience.forEach(function(e){
+          children.push(new Paragraph({
+            spacing: { after: 40 },
+            children: [
+              new TextRun({ text: e.role, bold: true, size: 21, font: 'Calibri' }),
+              new TextRun({ text: ' — ', size: 20, font: 'Calibri' }),
+              new TextRun({ text: e.company, italics: true, size: 20, font: 'Calibri' }),
+              new TextRun({ text: ' | ' + e.period, size: 18, font: 'Calibri', color: '64748B' }),
+            ],
+          }));
+          children.push(new Paragraph({
+            spacing: { after: 120 },
+            bullet: { level: 0 },
+            children: [new TextRun({ text: stripHtml(e.description), size: 20, font: 'Calibri' })],
+          }));
+        });
+      }
+
+      /* Education */
+      addSection('Education');
+      rd.education.forEach(function(e){
+        children.push(new Paragraph({
+          spacing: { after: 40 },
+          children: [
+            new TextRun({ text: e.degree, bold: true, size: 21, font: 'Calibri' }),
+            new TextRun({ text: ' | ' + e.period, size: 18, font: 'Calibri', color: '64748B' }),
+          ],
+        }));
+        children.push(new Paragraph({
+          spacing: { after: 120 },
+          children: [
+            new TextRun({ text: e.field + ' — ', size: 20, font: 'Calibri' }),
+            new TextRun({ text: e.institution, italics: true, size: 20, font: 'Calibri' }),
+          ],
+        }));
+      });
+
+      /* Technical Skills */
+      addSection('Technical Skills');
+      rd.technicalSkills.forEach(function(c){
+        children.push(new Paragraph({
+          spacing: { after: 60 },
+          children: [
+            new TextRun({ text: c.title + ': ', bold: true, size: 20, font: 'Calibri', color: '2563EB' }),
+            new TextRun({ text: c.skills.join(', '), size: 20, font: 'Calibri' }),
+          ],
+        }));
+      });
+
+      /* Soft Skills */
+      if(rd.softSkills.length > 0){
+        addSection('Soft Skills');
+        children.push(new Paragraph({
+          spacing: { after: 120 },
+          children: [new TextRun({ text: rd.softSkills.map(function(s){ return s.name; }).join(' • '), size: 20, font: 'Calibri' })],
+        }));
+      }
+
+      /* Publications */
+      if(rd.publications.length > 0){
+        addSection('Publications');
+        rd.publications.forEach(function(pub){
+          children.push(new Paragraph({
+            spacing: { after: 80 },
+            bullet: { level: 0 },
+            children: [
+              new TextRun({ text: pub.title, bold: true, size: 20, font: 'Calibri' }),
+              new TextRun({ text: ' — ' + pub.journal + ' (' + pub.year + ')', italics: true, size: 20, font: 'Calibri' }),
+            ],
+          }));
+        });
+      }
+
+      /* Projects */
+      addSection('Projects');
+      rd.projects.forEach(function(pr){
+        children.push(new Paragraph({
+          spacing: { after: 40 },
+          children: [
+            new TextRun({ text: pr.title, bold: true, size: 21, font: 'Calibri' }),
+            new TextRun({ text: ' [' + pr.tags.join(', ') + ']', size: 18, font: 'Calibri', color: '64748B' }),
+          ],
+        }));
+        children.push(new Paragraph({
+          spacing: { after: 120 },
+          bullet: { level: 0 },
+          children: [new TextRun({ text: stripHtml(pr.description), size: 20, font: 'Calibri' })],
+        }));
+      });
+
+      var docx = new Document({
+        sections: [{ properties: { page: { margin: { top: 720, right: 720, bottom: 720, left: 720 } } }, children: children }],
+      });
+
+      var blob = await Packer.toBlob(docx);
+      saveAs(blob, fileName + '.docx');
+      showStatus('✓ Word document generated successfully!', false);
+    } catch(err){
+      console.error(err);
+      showStatus('Error generating DOCX: ' + err.message, true);
+    }
+  });
+})();
+</script>
+
+<style>
+  .resume-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .resume-modal.open { pointer-events: auto; visibility: visible; }
+
+  .resume-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .resume-modal.open .resume-backdrop { opacity: 1; }
+
+  .resume-dialog {
+    position: relative;
+    background: var(--color-glass-bg);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--color-glass-border);
+    border-radius: var(--border-radius);
+    padding: 2.5rem 2rem;
+    text-align: center;
+    max-width: 520px;
+    width: 90%;
+    transform: scale(0.9) translateY(20px);
+    opacity: 0;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+  }
+  .resume-modal.open .resume-dialog { transform: scale(1) translateY(0); opacity: 1; }
+
+  .resume-close {
+    position: absolute;
+    top: 12px; right: 16px;
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    font-size: 1.8rem;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .resume-title {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--color-text-heading);
+    margin-bottom: 0.25rem;
+  }
+  .resume-subtitle {
+    font-size: 0.88rem;
+    color: var(--color-text-muted);
+    margin-bottom: 1.5rem;
+  }
+
+  .resume-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .resume-card {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-sm);
+    padding: 1.5rem 1rem;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-sans);
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .resume-card:hover {
+    border-color: var(--color-border-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+  }
+
+  .resume-card__icon { margin-bottom: 4px; }
+  .resume-card__icon--pdf { color: #ef4444; }
+  .resume-card__icon--docx { color: #3b82f6; }
+
+  .resume-card__badge {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .resume-card__badge--pdf { background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); }
+  .resume-card__badge--docx { background: rgba(59,130,246,0.1); color: #3b82f6; border: 1px solid rgba(59,130,246,0.2); }
+
+  .resume-card__label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--color-text-heading);
+  }
+  .resume-card__desc {
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+  }
+
+  .resume-status {
+    min-height: 24px;
+    font-size: 0.85rem;
+  }
+  :global(.resume-status__success) { color: var(--color-success); }
+  :global(.resume-status__error) { color: #ef4444; }
+  :global(.resume-status__loading) { color: var(--color-text-muted); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .resume-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 768px) {
+    .resume-cards { grid-template-columns: 1fr; }
+  }
+</style>

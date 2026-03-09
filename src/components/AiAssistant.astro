@@ -1,0 +1,486 @@
+---
+/**
+ * AiAssistant.astro — Floating chatbot button + chat panel.
+ * Fully client-side with keyword-matching knowledge base
+ * built from portfolio data. No external API.
+ */
+import {
+  personalInfo, stats, technicalSkills, softSkills,
+  education, experience, publications, projects,
+  certifications, socialLinks, navItems
+} from '../data/portfolio';
+
+/* Serialize data for client-side use */
+const portfolioData = JSON.stringify({
+  personalInfo,
+  stats,
+  technicalSkills,
+  softSkills,
+  education,
+  experience,
+  publications,
+  projects,
+  certifications,
+  socialLinks,
+  navItems,
+});
+
+const hasPublications = publications.length > 0;
+const hasExperience = experience.length > 0;
+const hasCertifications = certifications.length > 0;
+---
+
+<div class="ai-assistant" id="ai-assistant">
+  {/* Toggle button */}
+  <button class="ai-toggle" id="ai-toggle" aria-label="Ouvrir l'assistant IA" type="button">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>
+    </svg>
+    <span class="ai-toggle__ring"></span>
+  </button>
+
+  {/* Chat panel */}
+  <div class="ai-panel" id="ai-panel" aria-hidden="true">
+    <div class="ai-header">
+      <div class="ai-header__info">
+        <div class="ai-header__avatar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>
+          </svg>
+        </div>
+        <div>
+          <span class="ai-header__name">Portfolio AI</span>
+          <span class="ai-header__status"><span class="ai-header__dot"></span> Online</span>
+        </div>
+      </div>
+      <button class="ai-close" id="ai-close" aria-label="Fermer" type="button">&times;</button>
+    </div>
+
+    <div class="ai-messages" id="ai-messages">
+      <div class="ai-msg ai-msg--bot">
+        <div class="ai-msg__avatar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/>
+          </svg>
+        </div>
+        <div class="ai-msg__bubble">
+          Bonjour ! 👋 Je suis l'assistant IA du portfolio de <strong>{personalInfo.firstName}</strong>. Comment puis-je vous aider ?
+        </div>
+      </div>
+    </div>
+
+    {/* Quick actions */}
+    <div class="ai-chips" id="ai-chips">
+      <button class="ai-chip" data-q={`Qui est ${personalInfo.firstName} ?`}>Qui est {personalInfo.firstName} ?</button>
+      <button class="ai-chip" data-q="Compétences">Compétences</button>
+      {hasPublications && <button class="ai-chip" data-q="Publications">Publications</button>}
+      <button class="ai-chip" data-q="Projets">Projets</button>
+      <button class="ai-chip" data-q="Éducation">Éducation</button>
+      <button class="ai-chip" data-q="Contact">Contact</button>
+    </div>
+
+    <div class="ai-input-bar">
+      <input class="ai-input" id="ai-input" type="text" placeholder="Posez votre question..." autocomplete="off" />
+      <button class="ai-send" id="ai-send" aria-label="Envoyer" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script is:inline define:vars={{ portfolioData }}>
+(function(){
+  var data = JSON.parse(portfolioData);
+  var p = data.personalInfo;
+  var panel = document.getElementById('ai-panel');
+  var toggle = document.getElementById('ai-toggle');
+  var closeBtn = document.getElementById('ai-close');
+  var messages = document.getElementById('ai-messages');
+  var input = document.getElementById('ai-input');
+  var sendBtn = document.getElementById('ai-send');
+  var chips = document.getElementById('ai-chips');
+  var chipsVisible = true;
+
+  /* ── Open / Close ── */
+  function openChat(){ panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); input.focus(); }
+  function closeChat(){ panel.classList.remove('open'); panel.setAttribute('aria-hidden','true'); }
+  toggle.addEventListener('click', function(){ panel.classList.contains('open') ? closeChat() : openChat(); });
+  closeBtn.addEventListener('click', closeChat);
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && panel.classList.contains('open')) closeChat(); });
+
+  /* ── Message rendering ── */
+  function addMsg(text, isBot){
+    var div = document.createElement('div');
+    div.className = 'ai-msg ai-msg--' + (isBot ? 'bot' : 'user');
+    if(isBot){
+      div.innerHTML = '<div class="ai-msg__avatar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/></svg></div><div class="ai-msg__bubble">' + miniMd(text) + '</div>';
+    } else {
+      div.innerHTML = '<div class="ai-msg__bubble">' + escapeHtml(text) + '</div>';
+    }
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function showTyping(){
+    var div = document.createElement('div');
+    div.className = 'ai-msg ai-msg--bot ai-typing';
+    div.innerHTML = '<div class="ai-msg__avatar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/></svg></div><div class="ai-msg__bubble"><span class="typing-dots"><span></span><span></span><span></span></span></div>';
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
+
+  function escapeHtml(s){
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function miniMd(s){
+    return s
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/\[(.+?)\]\((#.+?)\)/g, '<a href="$2" class="ai-section-link">$1</a>')
+      .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/\n/g, '<br>');
+  }
+
+  /* ── Knowledge base & intent matching ── */
+  function getResponse(q){
+    var ql = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    /* Greetings */
+    if(/^(salut|bonjour|hey|hello|hi|coucou|yo)/.test(ql)){
+      return 'Bonjour ! 👋 Je suis l\'assistant du portfolio de **' + p.firstName + '**. Je peux vous renseigner sur ses compétences, projets, parcours et plus. Que souhaitez-vous savoir ?';
+    }
+
+    /* About */
+    if(/qui est|a propos|about|presentation|profil|present/.test(ql)){
+      return '**' + p.firstName + ' ' + p.lastName + '** — *' + p.title + '*\n\n' + p.aboutParagraphs[0] + '\n\n👉 [En savoir plus](#about)';
+    }
+
+    /* Skills - specific tech */
+    var allSkills = data.technicalSkills.flatMap(function(c){ return c.skills; });
+    var matchedSkill = allSkills.find(function(sk){ return ql.includes(sk.toLowerCase()); });
+    if(matchedSkill){
+      var cat = data.technicalSkills.find(function(c){ return c.skills.some(function(s){ return s.toLowerCase() === matchedSkill.toLowerCase(); }); });
+      return 'Oui ! **' + matchedSkill + '** fait partie des compétences de ' + p.firstName + ' dans la catégorie *' + cat.title + '*.\n\n👉 [Voir toutes les compétences](#skills)';
+    }
+
+    /* Skills - general */
+    if(/competence|skill|technolog|tech|savoir/.test(ql)){
+      var skillsList = data.technicalSkills.map(function(c){ return '• **' + c.title + '** : ' + c.skills.join(', '); }).join('\n');
+      return 'Voici les compétences techniques de ' + p.firstName + ' :\n\n' + skillsList + '\n\n👉 [Voir la section complète](#skills)';
+    }
+
+    /* Education */
+    if(/education|etude|ecole|universite|diplome|formation|parcours|academique|esisa/.test(ql)){
+      var eduList = data.education.map(function(e){ return '• **' + e.degree + '** — ' + e.institution + ' (' + e.period + ')'; }).join('\n');
+      return 'Parcours académique :\n\n' + eduList + '\n\n👉 [Voir la section Éducation](#education)';
+    }
+
+    /* Experience */
+    if(/experience|stage|emploi|travail|job|work/.test(ql)){
+      if(data.experience.length === 0){
+        return p.firstName + ' est actuellement étudiante et se concentre sur ses projets académiques et personnels. Elle est **' + p.availabilityBadge.toLowerCase() + '** !\n\n👉 [Voir ses projets](#projects)';
+      }
+      var expList = data.experience.map(function(e){ return '• **' + e.role + '** chez *' + e.company + '* (' + e.period + ')'; }).join('\n');
+      return 'Expériences :\n\n' + expList + '\n\n👉 [Voir la section Expérience](#experience)';
+    }
+
+    /* Publications */
+    if(/publication|article|paper|recherche|research/.test(ql)){
+      if(data.publications.length === 0){
+        return p.firstName + ' n\'a pas encore de publications académiques. Elle se concentre sur ses études et ses projets pratiques.\n\n👉 [Voir ses projets](#projects)';
+      }
+      return 'Publications : ' + data.publications.length + ' au total.\n\n👉 [Voir la section Publications](#publications)';
+    }
+
+    /* Projects */
+    if(/projet|project|realisation|portfolio|app|application/.test(ql)){
+      var projList = data.projects.map(function(pr){ return '• **' + pr.title + '** — ' + pr.tags.join(', '); }).join('\n');
+      return 'Projets de ' + p.firstName + ' :\n\n' + projList + '\n\n👉 [Voir tous les projets](#projects)';
+    }
+
+    /* Contact */
+    if(/contact|email|mail|telephone|joindre|reach|message/.test(ql)){
+      return 'Vous pouvez contacter **' + p.firstName + '** par :\n\n• 📧 Email : ' + p.emails[0] + '\n• 📍 Localisation : ' + p.location + '\n\n👉 [Aller à la section Contact](#contact)';
+    }
+
+    /* Social */
+    if(/social|github|linkedin|reseau|lien|profil|link/.test(ql)){
+      var socList = data.socialLinks.map(function(s){ return '• [' + s.platform + '](' + s.url + ')'; }).join('\n');
+      return 'Profils en ligne de ' + p.firstName + ' :\n\n' + socList;
+    }
+
+    /* Stats */
+    if(/stat|chiffre|nombre|number/.test(ql)){
+      var statList = data.stats.map(function(s){ return '• **' + s.value + '** ' + s.label; }).join('\n');
+      return 'Chiffres clés :\n\n' + statList;
+    }
+
+    /* Navigation */
+    if(/section|naviguer|navigation|aller|go to/.test(ql)){
+      var navList = data.navItems.map(function(n){ return '• [' + n.label + '](' + n.href + ')'; }).join('\n');
+      return 'Voici les sections disponibles :\n\n' + navList;
+    }
+
+    /* Thanks */
+    if(/merci|thank|super|genial|cool|parfait/.test(ql)){
+      return 'Avec plaisir ! 😊 N\'hésitez pas si vous avez d\'autres questions.';
+    }
+
+    /* Help */
+    if(/aide|help|quoi|que peux/.test(ql)){
+      var topics = ['à propos', 'compétences', 'éducation', 'projets', 'contact', 'liens sociaux', 'statistiques'];
+      if(data.experience.length > 0) topics.push('expérience');
+      if(data.publications.length > 0) topics.push('publications');
+      if(data.certifications.length > 0) topics.push('certifications');
+      return 'Je peux vous renseigner sur : ' + topics.join(', ') + '.\n\nEssayez de me poser une question ! 😊';
+    }
+
+    /* Fallback */
+    return 'Je ne suis pas sûr de comprendre votre question. 🤔\n\nEssayez de me demander des informations sur : **compétences**, **projets**, **éducation**, **contact**, ou **à propos de ' + p.firstName + '**.';
+  }
+
+  /* ── Send message ── */
+  function sendMessage(text){
+    if(!text.trim()) return;
+    addMsg(text, false);
+    input.value = '';
+
+    if(chipsVisible){
+      chips.style.display = 'none';
+      chipsVisible = false;
+    }
+
+    var typingEl = showTyping();
+    setTimeout(function(){
+      typingEl.remove();
+      addMsg(getResponse(text), true);
+    }, 600 + Math.random() * 400);
+  }
+
+  sendBtn.addEventListener('click', function(){ sendMessage(input.value); });
+  input.addEventListener('keydown', function(e){ if(e.key === 'Enter') sendMessage(input.value); });
+
+  /* Quick action chips */
+  chips.querySelectorAll('.ai-chip').forEach(function(c){
+    c.addEventListener('click', function(){ sendMessage(c.getAttribute('data-q')); });
+  });
+
+  /* Section links close chat and scroll */
+  messages.addEventListener('click', function(e){
+    var link = e.target.closest('.ai-section-link');
+    if(link){
+      e.preventDefault();
+      closeChat();
+      var target = document.querySelector(link.getAttribute('href'));
+      if(target) target.scrollIntoView({behavior:'smooth'});
+    }
+  });
+})();
+</script>
+
+<style>
+  .ai-assistant { position: fixed; bottom: 2rem; left: 2rem; z-index: 950; }
+
+  /* Toggle */
+  .ai-toggle {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--gradient-primary);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 4px 20px rgba(var(--color-primary-rgb), 0.4);
+    transition: transform 0.2s;
+  }
+  .ai-toggle:hover { transform: scale(1.08); }
+  .ai-toggle__ring {
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid rgba(var(--color-primary-rgb), 0.4);
+    animation: ringPulse 2s ease-in-out infinite;
+  }
+  @keyframes ringPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.15); opacity: 0; }
+  }
+
+  /* Panel */
+  .ai-panel {
+    position: absolute;
+    bottom: 70px;
+    left: 0;
+    width: 380px;
+    max-height: 520px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-glass-border);
+    border-radius: var(--border-radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: scale(0.9) translateY(20px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+  }
+  .ai-panel.open { transform: scale(1) translateY(0); opacity: 1; pointer-events: auto; }
+
+  /* Header */
+  .ai-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-glass-bg);
+  }
+  .ai-header__info { display: flex; align-items: center; gap: 10px; }
+  .ai-header__avatar {
+    width: 36px; height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gradient-primary);
+    color: #fff;
+    border-radius: 50%;
+  }
+  .ai-header__name { display: block; font-weight: 700; font-size: 0.9rem; color: var(--color-text-heading); }
+  .ai-header__status { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--color-success); }
+  .ai-header__dot { width: 6px; height: 6px; background: var(--color-success); border-radius: 50%; }
+  .ai-close { background: none; border: none; color: var(--color-text-muted); font-size: 1.5rem; cursor: pointer; line-height: 1; }
+
+  /* Messages */
+  .ai-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 200px;
+  }
+  .ai-msg { display: flex; gap: 8px; max-width: 90%; }
+  .ai-msg--bot { align-self: flex-start; }
+  .ai-msg--user { align-self: flex-end; flex-direction: row-reverse; }
+  .ai-msg__avatar {
+    width: 28px; height: 28px; flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-primary-rgb), 0.15);
+    border-radius: 50%;
+    color: var(--color-primary);
+  }
+  .ai-msg--user .ai-msg__avatar { display: none; }
+  .ai-msg__bubble {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    border-radius: 12px;
+  }
+  .ai-msg--bot .ai-msg__bubble {
+    background: var(--color-glass-bg);
+    border: 1px solid var(--color-glass-border);
+    border-top-left-radius: 4px;
+    color: var(--color-text);
+  }
+  .ai-msg--user .ai-msg__bubble {
+    background: var(--gradient-primary);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .ai-msg__bubble :global(a) { color: var(--color-primary); text-decoration: underline; }
+  .ai-msg--user .ai-msg__bubble :global(a) { color: #fff; }
+
+  /* Typing indicator */
+  .typing-dots { display: flex; gap: 4px; padding: 4px 0; }
+  .typing-dots span {
+    width: 6px; height: 6px;
+    background: var(--color-text-muted);
+    border-radius: 50%;
+    animation: bounce 1.4s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+  }
+
+  /* Quick chips */
+  .ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 16px 12px;
+  }
+  .ai-chip {
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    background: rgba(var(--color-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--color-primary-rgb), 0.15);
+    border-radius: 999px;
+    color: var(--color-primary);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: background 0.2s;
+  }
+  .ai-chip:hover { background: rgba(var(--color-primary-rgb), 0.15); }
+
+  /* Input bar */
+  .ai-input-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-glass-bg);
+  }
+  .ai-input {
+    flex: 1;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    font-family: var(--font-sans);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-text);
+    outline: none;
+  }
+  .ai-input:focus { border-color: var(--color-primary); }
+  .ai-send {
+    width: 40px; height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gradient-primary);
+    color: #fff;
+    border: none;
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .ai-send:hover { transform: scale(1.05); }
+
+  @media (max-width: 768px) {
+    .ai-assistant { bottom: 1rem; left: 1rem; }
+    .ai-toggle { width: 48px; height: 48px; }
+    .ai-panel {
+      width: calc(100vw - 2rem);
+      left: 0;
+      bottom: 60px;
+      max-height: 70vh;
+    }
+  }
+</style>

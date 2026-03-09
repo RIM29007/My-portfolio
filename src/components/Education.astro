@@ -1,0 +1,168 @@
+---
+/**
+ * Education.astro — Vertical timeline with gradient dots,
+ * pulsing glow, "Latest" badge, and institution links.
+ */
+import { education } from '../data/portfolio';
+---
+
+<section id="education" class="section">
+  <div class="container">
+    <div class="section__header animate-on-scroll">
+      <span class="section__label">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 6 3 6 3s6-1 6-3v-5"/>
+        </svg>
+        Éducation
+      </span>
+      <h2 class="section__title">Parcours Académique</h2>
+    </div>
+
+    <div class="timeline">
+      {education.map((edu, i) => (
+        <div class={`timeline__item animate-on-scroll ${i === 0 ? 'timeline__item--first' : ''}`}>
+          <div class="timeline__dot">
+            <div class="timeline__dot-inner"></div>
+          </div>
+          <div class="timeline__card card">
+            <div class="timeline__card-header">
+              <span class="timeline__period">{edu.period}</span>
+              {edu.isLatest && <span class="timeline__badge">Latest</span>}
+            </div>
+            <h3 class="timeline__degree">{edu.degree}</h3>
+            <p class="timeline__field">{edu.field}</p>
+            {edu.institutionUrl ? (
+              <a href={edu.institutionUrl} target="_blank" rel="noopener noreferrer" class="timeline__institution">
+                {edu.institution}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </a>
+            ) : (
+              <span class="timeline__institution timeline__institution--text">{edu.institution}</span>
+            )}
+            <p class="timeline__desc">{edu.description}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .timeline {
+    position: relative;
+    padding-left: 40px;
+  }
+  /* Vertical line */
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--color-border);
+  }
+
+  .timeline__item {
+    position: relative;
+    margin-bottom: 2rem;
+  }
+  .timeline__item:last-child { margin-bottom: 0; }
+
+  /* Dot */
+  .timeline__dot {
+    position: absolute;
+    left: -40px;
+    top: 1.5rem;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .timeline__dot-inner {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--gradient-primary);
+    box-shadow: 0 0 0 4px var(--color-bg), 0 0 0 6px rgba(var(--color-primary-rgb), 0.3);
+    animation: dotPulse 3s ease-in-out infinite;
+  }
+  @keyframes dotPulse {
+    0%, 100% { box-shadow: 0 0 0 4px var(--color-bg), 0 0 0 6px rgba(var(--color-primary-rgb), 0.3); }
+    50%      { box-shadow: 0 0 0 4px var(--color-bg), 0 0 0 10px rgba(var(--color-primary-rgb), 0.1); }
+  }
+
+  /* Card */
+  .timeline__card { padding: 1.5rem; }
+
+  .timeline__card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 0.75rem;
+  }
+
+  .timeline__period {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    padding: 4px 12px;
+    background: rgba(var(--color-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--color-primary-rgb), 0.15);
+    border-radius: 999px;
+    color: var(--color-primary);
+  }
+
+  .timeline__badge {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.2);
+    border-radius: 999px;
+    color: var(--color-success);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .timeline__degree {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text-heading);
+    margin-bottom: 0.25rem;
+  }
+
+  .timeline__field {
+    font-size: 0.9rem;
+    color: var(--color-accent);
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+  }
+
+  .timeline__institution {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--color-primary);
+    margin-bottom: 0.75rem;
+    text-decoration: none;
+  }
+  .timeline__institution:hover { text-decoration: underline; }
+  .timeline__institution--text { color: var(--color-text-muted); }
+
+  .timeline__desc {
+    font-size: 0.88rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 768px) {
+    .timeline::before { display: none; }
+    .timeline { padding-left: 0; }
+    .timeline__dot { display: none; }
+  }
+</style>
